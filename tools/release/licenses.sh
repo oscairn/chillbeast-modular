@@ -1,5 +1,5 @@
 #!/bin/sh
-# Collect every licence/notice file the binary needs into <outdir>/licenses/<name>
+# Collect every license/notice file the binary needs into <outdir>/licenses/<name>
 # and bundle them as <outdir>/licenses.tar.gz (the layout the manifest's licenseFiles use).
 set -eu
 cd "$(dirname "$0")/../.."

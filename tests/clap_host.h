@@ -183,7 +183,7 @@ inline std::string parameterTable(const Library& library)
     {
         clap_param_info_t p{};
         if (!i.params->get_info(i.plugin, n, &p)) throw std::runtime_error("no parameter " + std::to_string(n));
-        char row[1024];
+        char row[4096];
         std::snprintf(row, sizeof row, "| %u | %s | %s | %s to %s | %s | %s |\n", p.id, p.name, p.module, i.text(p.id, p.min_value).c_str(),
                       i.text(p.id, p.max_value).c_str(), i.text(p.id, p.default_value).c_str(),
                       p.flags & CLAP_PARAM_IS_READONLY ? "read-only" : p.flags & CLAP_PARAM_IS_STEPPED ? "stepped" : "continuous");

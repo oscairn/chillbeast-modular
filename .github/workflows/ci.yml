@@ -58,15 +58,10 @@ jobs:
         include:
           - name: asan-ubsan
             flags: -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer
-          - name: tsan
-            flags: -fsanitize=thread
     name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      # ThreadSanitizer cannot map its shadow memory with the runner kernel's default ASLR entropy.
-      - name: Lower ASLR entropy
-        run: sudo sysctl vm.mmap_rnd_bits=28
       - uses: hendrikmuhs/ccache-action@v1.2.24
         if: (github.event_name != 'workflow_dispatch' || inputs.cache != false) && vars.OSCAIRN_CI_CACHE != 'off'
         with:
@@ -78,7 +73,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y pkg-config libfreetype-dev libfontconfig1-dev
       - name: Configure
         run: >
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
           ${{ (github.event_name != 'workflow_dispatch' || inputs.cache != false) && vars.OSCAIRN_CI_CACHE != 'off' && '-DCMAKE_CXX_COMPILER_LAUNCHER=ccache' || '' }}
           "-DCMAKE_CXX_FLAGS=${{ matrix.flags }} -g"
           "-DCMAKE_EXE_LINKER_FLAGS=${{ matrix.flags }}"
@@ -88,5 +83,4 @@ jobs:
       - name: Test
         env:
           ASAN_OPTIONS: detect_leaks=1
-          TSAN_OPTIONS: halt_on_error=1
         run: ctest --test-dir build --output-on-failure

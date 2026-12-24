@@ -24,7 +24,7 @@ namespace
         "org.oscairn.modular",
         "Oscairn Modular",
         "Oscairn",
-        "https://github.com/oscairn/modular",
+        "https://github.com/oscairn/chillbeast-modular",
         "",
         "",
         "0.1.1",

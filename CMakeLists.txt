@@ -24,17 +24,24 @@ target_include_directories(clap_headers INTERFACE third_party/clap/include)
 # The wrapper, the upstream engine and JUCE, for the plugin and the docs test.
 set(upstream_sources upstream/modular/mt_modular_engine.cpp upstream/modular/mt_modular_modules.cpp upstream/modular/mt_modular_patch.cpp)
 # The upstream files expect KICK's module headers to be included already.
-set_source_files_properties(${upstream_sources} PROPERTIES COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/src/prefix.h;-w")
+if(MSVC)
+    set_source_files_properties(${upstream_sources} PROPERTIES COMPILE_OPTIONS "/FI${CMAKE_CURRENT_SOURCE_DIR}/src/prefix.h;/w")
+else()
+    set_source_files_properties(${upstream_sources} PROPERTIES COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/src/prefix.h;-w")
+endif()
 function(modular_engine target)
     target_sources(${target} PRIVATE src/compat.cpp ${upstream_sources})
     target_link_libraries(${target} PRIVATE clap_headers juce::juce_core juce::juce_audio_basics juce::juce_data_structures)
     target_compile_definitions(${target} PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 JUCE_STANDALONE_APPLICATION=0
-        JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0 JUCE_MODAL_LOOPS_PERMITTED=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+        JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0 JUCE_MODAL_LOOPS_PERMITTED=0 JUCE_DISPLAY_SPLASH_SCREEN=0
+        $<$<BOOL:${MSVC}>:_USE_MATH_DEFINES NOMINMAX>)
 endfunction()
 
 add_library(oscairn_modular MODULE src/modular.cpp)
 modular_engine(oscairn_modular)
-target_compile_options(oscairn_modular PRIVATE -Wall -Wextra)
+if(NOT MSVC)
+    target_compile_options(oscairn_modular PRIVATE -Wall -Wextra)
+endif()
 set_target_properties(oscairn_modular PROPERTIES PREFIX "" SUFFIX ".clap" OUTPUT_NAME oscairn-modular
     CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 install(TARGETS oscairn_modular LIBRARY DESTINATION lib/clap)
@@ -42,7 +49,9 @@ install(TARGETS oscairn_modular LIBRARY DESTINATION lib/clap)
 enable_testing()
 add_executable(modular-tests tests/modular.cpp)
 target_link_libraries(modular-tests PRIVATE clap_headers ${CMAKE_DL_LIBS})
-target_compile_options(modular-tests PRIVATE -Wall -Wextra)
+if(NOT MSVC)
+    target_compile_options(modular-tests PRIVATE -Wall -Wextra)
+endif()
 add_test(NAME modular COMMAND modular-tests $<TARGET_FILE:oscairn_modular>)
 set_tests_properties(modular PROPERTIES TIMEOUT 60)
 

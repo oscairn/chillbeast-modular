@@ -16,6 +16,8 @@ the engine.
 ```
 
 - `voices`: up to 16, 8 by default. `playMode`: 0 poly, 1 mono, 2 legato. `glide`: 0 to 2 seconds, in the mono modes.
+- At most 48 modules and 4 effects play, what an editor's grid of 8 columns and 6 rows and its 4 slots hold; further ones in
+  the file are left out.
 - `macroName1` to `macroName8`: the macros' names in an editor. The plugin's parameters keep the names Macro 1 to 8.
 - `arp`, `arpRate`, `arpOctaves` and `arpGate`: the arpeggiator (below), which follows the host's tempo, not its position.
 - A `MODULE`'s audio runs down its column (`col`) in `row` order, and the columns are added together.

@@ -80,6 +80,48 @@ int main(int argc, char** argv)
         check(save(c) == saved, "a restored state saves as it was");
         for (const auto& bad : {std::string(), std::string("oscairn-modular-1\n"), saved.substr(0, saved.size() / 2), "x" + saved})
             check(!restore(d, bad), "a damaged state is refused");
+
+        // No parameter event makes a state that is refused later.
+        for (const double v : {1.5, -3., 1e300, double(NAN), double(INFINITY), -double(INFINITY)})
+        {
+            Instance e(l, 48000, 256), f(l, 48000, 256);
+            for (clap_id id = 0; id < 9; ++id) e.set(id, v);
+            e.set(preset, v);
+            e.service();
+            for (clap_id id = 0; id < 9; ++id) check(e.value(id) >= 0 && e.value(id) <= 1, "a parameter stays in its range after an event of " + std::to_string(v));
+            check(restore(f, save(e)), "the state saved after an event of " + std::to_string(v) + " loads");
+        }
+
+        // A refused state changes nothing, whichever value is the bad one.
+        const auto before = save(fresh);
+        check(!restore(fresh, "oscairn-modular-1\n0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 7 3\n<MODULAR_PATCH/>\n"), "a value out of range is refused");
+        check(save(fresh) == before, "a refused state leaves the plugin as it was");
+
+        // A patch keeps at most the 48 modules and 4 effects an editor can place.
+        auto sound = [&](const std::string& patch) {
+            Instance i(l, 48000, 256);
+            check(restore(i, "oscairn-modular-1\n0 0 0 0 0 0 0 0 0.7 0\n<MODULAR_PATCH voices=\"16\">" + patch + "</MODULAR_PATCH>\n"), "a large patch loads");
+            return render(i);
+        };
+        const std::string osc = "<MODULE id=\"1\" type=\"osc\" col=\"1\"/>", fx = "<FX type=\"fxdelay\" mix=\"0\"/>", wet = "<FX type=\"fxdelay\" slot=\"9\" mix=\"1\"/>";
+        std::string silent, dry;
+        for (int i = 0; i < 47; ++i) silent += "<MODULE type=\"vca\" gain=\"0\"/>";
+        for (int i = 0; i < 3; ++i) dry += fx;
+        check(energy(sound(silent + osc)) > 1, "the 48th module plays");
+        check(energy(sound(silent + "<MODULE type=\"vca\" gain=\"0\"/>" + osc)) == 0, "the 49th module is left out");
+        check(sound(osc + dry + wet) != sound(osc + dry + fx), "the 4th effect plays");
+        check(sound(osc + dry + fx + wet) == sound(osc + dry + fx), "the 5th effect is left out");
+
+        // It computes no denormals (a Level this low would make them), and the host's floating-point mode comes back.
+        Instance faint(l, 48000, 256);
+        faint.set(8, 1e-39);
+        int denormal = 0;
+        for (const float x : render(faint)) denormal += std::fpclassify(x) == FP_SUBNORMAL;
+        check(denormal == 0, std::to_string(denormal) + " denormal samples");
+        volatile float tiny = 1e-38f;
+        tiny = tiny / 16;
+        check(tiny != 0, "the host's floating-point mode is as it was");
+
         if (!failures) std::printf("modular: energy %.1f, preset %s energy %.1f\n", energy(first), a.text(preset, 1).c_str(), energy(other));
     }
     catch (const std::exception& e) { std::fprintf(stderr, "FAIL: %s\n", e.what()); return 1; }

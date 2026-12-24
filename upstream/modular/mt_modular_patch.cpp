@@ -24,6 +24,8 @@ namespace mt::modular
             const auto* spec = findModuleSpec( m.getProperty( PatchIDs::type ).toString() );
             if( !spec || isEffect != ( spec->role == Role::Effect ) )
                 continue; // from a newer build, or a typo: skip it rather than fail the patch
+            if( isEffect ? d.effects.size() >= effectSlots : d.modules.size() >= gridColumns * gridRows )
+                continue; // more than the editor can place: every module costs memory in every voice
 
             Module mod;
             mod.id   = (int)m.getProperty( PatchIDs::id );

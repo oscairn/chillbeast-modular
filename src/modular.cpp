@@ -86,10 +86,16 @@ namespace
         case CLAP_EVENT_PARAM_VALUE:
         {
             const auto& v = *reinterpret_cast<const clap_event_param_value_t*>(h);
-            if(v.param_id < s.info.size()) { s.values[v.param_id].store(v.value); e.setParam(int(v.param_id), float(v.value)); }
+            if(!std::isfinite(v.value)) break;
+            if(v.param_id < s.info.size())
+            {
+                const auto& q = s.info[v.param_id];
+                const double value = juce::jlimit(double(q.minValue), double(q.maxValue), v.value); // a state holds no other
+                s.values[v.param_id].store(value); e.setParam(int(v.param_id), float(value));
+            }
             else if(v.param_id == presetParam)
             {
-                const int index = juce::jlimit(0, s.presetNames.size() - 1, int(std::lround(v.value)));
+                const int index = int(std::lround(juce::jlimit(0.0, double(s.presetNames.size() - 1), v.value)));
                 s.preset.store(index); s.pendingPreset.store(index);
                 if(s.host && s.host->request_callback) s.host->request_callback(s.host); // patches change on the main thread
             }
@@ -119,6 +125,7 @@ namespace
 
     clap_process_status process(const clap_plugin_t* p, const clap_process_t* b)
     {
+        const juce::ScopedNoDenormals noDenormals;
         auto& s = self(p);
         if(b->audio_outputs_count < 1 || b->audio_outputs[0].channel_count < 2) return CLAP_PROCESS_ERROR;
         float* const out[]{b->audio_outputs[0].data32[0], b->audio_outputs[0].data32[1]};
@@ -143,8 +150,8 @@ namespace
 
     void setPatch(Modular& s, juce::ValueTree patch)
     {
+        s.engine->setPatch(patch); // may run out of memory: the old patch then stays
         s.patch = std::move(patch);
-        s.engine->setPatch(s.patch);
     }
 
     const clap_plugin_audio_ports_t audioPorts{
@@ -230,32 +237,37 @@ namespace
             return true;
         },
         [](const clap_plugin_t* p, const clap_istream_t* stream) -> bool {
-            auto& s = self(p);
-            std::string bytes; char buffer[4096];
-            for(;;)
+            try
             {
-                const auto n = stream->read(stream, buffer, sizeof buffer);
-                if(n < 0 || bytes.size() + size_t(n) > (8u << 20)) return false;
-                if(n == 0) break;
-                bytes.append(buffer, size_t(n));
+                auto& s = self(p);
+                std::string bytes; char buffer[4096];
+                for(;;)
+                {
+                    const auto n = stream->read(stream, buffer, sizeof buffer);
+                    if(n < 0 || bytes.size() + size_t(n) > (8u << 20)) return false;
+                    if(n == 0) break;
+                    bytes.append(buffer, size_t(n));
+                }
+                const auto lines = juce::StringArray::fromLines(juce::String::fromUTF8(bytes.data(), int(bytes.size())));
+                if(lines.size() < 3 || lines[0] != stateHeader) return false;
+                auto numbers = juce::StringArray::fromTokens(lines[1], " ", "");
+                numbers.removeEmptyStrings();
+                if(numbers.size() != int(s.values.size()) + 1) return false;
+                juce::StringArray xml(lines); xml.removeRange(0, 2);
+                auto patch = juce::ValueTree::fromXml(xml.joinIntoString("\n"));
+                if(!patch.hasType(mt::modular::PatchIDs::MODULAR_PATCH)) return false;
+                std::vector<double> loaded(s.values.size());
+                for(size_t i = 0; i < loaded.size(); ++i)
+                {
+                    const double v = loaded[i] = numbers[int(i)].getDoubleValue();
+                    if(!std::isfinite(v) || v < s.info[i].minValue || v > s.info[i].maxValue) return false;
+                }
+                setPatch(s, patch); // nothing before this line changes the plugin, and nothing after it fails
+                for(size_t i = 0; i < loaded.size(); ++i) { s.values[i].store(loaded[i]); s.engine->setParam(int(i), float(loaded[i])); }
+                s.preset.store(juce::jlimit(0, std::max(0, s.presetNames.size() - 1), numbers[int(s.values.size())].getIntValue()));
+                return true;
             }
-            const auto lines = juce::StringArray::fromLines(juce::String::fromUTF8(bytes.data(), int(bytes.size())));
-            if(lines.size() < 3 || lines[0] != stateHeader) return false;
-            auto numbers = juce::StringArray::fromTokens(lines[1], " ", "");
-            numbers.removeEmptyStrings();
-            if(numbers.size() != int(s.values.size()) + 1) return false;
-            juce::StringArray xml(lines); xml.removeRange(0, 2);
-            auto patch = juce::ValueTree::fromXml(xml.joinIntoString("\n"));
-            if(!patch.hasType(mt::modular::PatchIDs::MODULAR_PATCH)) return false;
-            for(size_t i = 0; i < s.values.size(); ++i)
-            {
-                const double v = numbers[int(i)].getDoubleValue();
-                if(!std::isfinite(v) || v < s.info[i].minValue || v > s.info[i].maxValue) return false;
-                s.values[i].store(v); s.engine->setParam(int(i), float(v));
-            }
-            s.preset.store(juce::jlimit(0, std::max(0, s.presetNames.size() - 1), numbers[int(s.values.size())].getIntValue()));
-            setPatch(s, patch);
-            return true;
+            catch(...) { return false; } // out of memory: a state can ask for a lot
         }};
 
     const clap_plugin_t* create(const clap_host_t* host)

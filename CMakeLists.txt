@@ -1,4 +1,4 @@
-# Modular: chillbeast's patchable instrument engine (upstream/, unchanged) as a CLAP plugin. Its engine and patch code use
+# Modular: chillbeast's patchable instrument engine (upstream/) as a CLAP plugin. Its engine and patch code use
 # JUCE, so it links JUCE's core, audio-basics and data-structures modules, downloaded at the version below.
 cmake_minimum_required(VERSION 3.22)
 project(oscairn_modular VERSION 0.1.1 LANGUAGES C CXX)

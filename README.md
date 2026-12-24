@@ -42,6 +42,8 @@ the files are authoritative.
 
 Keep `upstream/` unchanged so later versions merge cleanly. Oscairn's code (the CLAP
 wrapper, tests) lives beside it, not inside it; offer fixes to chillbeast upstream.
+One local change is there so far, to be offered upstream: `PatchDesc::fromTree` keeps at
+most 48 modules and 4 effects, so a damaged or crafted patch cannot ask for gigabytes.
 
 To update:
 
@@ -76,7 +78,8 @@ A new JUCE version also needs its license files copied to `third_party/juce`; th
 ## Tests
 
 - `modular`: the built plugin in a small host: notes make sound, the same input renders the same output, another preset sounds
-  different, a saved state restores the same patch, a damaged one is refused, and rendering never allocates.
+  different, a saved state restores the same patch, a damaged one is refused and changes nothing, no parameter event makes a
+  state that is refused later, a patch's modules and effects are limited, and rendering makes no denormals and never allocates.
 - `docs`: the lists in `docs/` agree with the plugin and the engine. After a change, run
   `WRITE_DOCS=1 build/docs-tests build/oscairn-modular.clap docs`.
 - `juce-*`: the license files in `third_party/juce` are those of the JUCE that is linked.

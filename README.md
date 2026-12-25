@@ -64,8 +64,8 @@ puts user presets under Oscairn's data directory.
 Bump the version in `CMakeLists.txt` and in the plugin's descriptor (`src/modular.cpp`), commit, then push a tag:
 
 ```sh
-git tag v0.1.1
-git push origin v0.1.1
+git tag v0.1.2
+git push origin v0.1.2
 ```
 
 The [release workflow](.github/workflows/release.yml) builds and tests each platform, checks what the files link and makes

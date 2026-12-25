@@ -27,7 +27,7 @@ namespace
         "https://github.com/oscairn/chillbeast-modular",
         "",
         "",
-        "0.1.1",
+        "0.1.2",
         "A patchable modular synth by chillbeast",
         features,
     };
